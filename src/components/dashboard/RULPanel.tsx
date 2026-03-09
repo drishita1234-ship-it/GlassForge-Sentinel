@@ -1,8 +1,8 @@
-
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Clock, RefreshCcw } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
 interface RULPanelProps {
@@ -10,11 +10,16 @@ interface RULPanelProps {
 }
 
 export function RULPanel({ rulValue }: RULPanelProps) {
+  const [lastComputed, setLastComputed] = useState<string>("");
   const maxRUL = 600;
   const percentage = Math.min(100, Math.max(0, (rulValue / maxRUL) * 100));
   
   const statusColor = rulValue < 50 ? "text-red-500" : rulValue < 150 ? "text-yellow-500" : "text-primary";
-  const glowClass = rulValue < 50 ? "neon-glow-red" : rulValue < 150 ? "neon-glow-yellow" : "neon-glow-blue";
+
+  useEffect(() => {
+    // Set the time only on the client to avoid hydration mismatch
+    setLastComputed(new Date().toLocaleTimeString());
+  }, [rulValue]);
 
   return (
     <div className="flex flex-col h-full gap-4">
@@ -67,7 +72,7 @@ export function RULPanel({ rulValue }: RULPanelProps) {
         <Progress value={percentage} className="h-1.5" />
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground uppercase font-headline">
           <Clock className="w-3 h-3" />
-          <span>Last computed: {new Date().toLocaleTimeString()}</span>
+          <span>Last computed: {lastComputed || "Calculating..."}</span>
         </div>
       </div>
     </div>
