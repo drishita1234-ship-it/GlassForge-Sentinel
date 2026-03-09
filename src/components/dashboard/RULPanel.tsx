@@ -17,7 +17,6 @@ export function RULPanel({ rulValue }: RULPanelProps) {
   const statusColor = rulValue < 50 ? "text-red-500" : rulValue < 150 ? "text-yellow-500" : "text-primary";
 
   useEffect(() => {
-    // Set the time only on the client to avoid hydration mismatch
     setLastComputed(new Date().toLocaleTimeString());
   }, [rulValue]);
 
@@ -25,7 +24,6 @@ export function RULPanel({ rulValue }: RULPanelProps) {
     <div className="flex flex-col h-full gap-4">
       <div className="flex-1 flex flex-col items-center justify-center relative p-6 glass-card border-white/5">
         <div className="relative w-40 h-40 flex items-center justify-center">
-          {/* Circular Progress (Simplified with SVG) */}
           <svg className="absolute w-full h-full -rotate-90">
             <circle
               cx="80"
