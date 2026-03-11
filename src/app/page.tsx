@@ -30,9 +30,12 @@ export default function Dashboard() {
       const alertsData = await mockBackend.getAlerts();
       setAlerts(alertsData);
 
-      if (!activeRollerId && rollersData.length > 0) {
-        setActiveRollerId(rollersData[0].id);
-      }
+      setActiveRollerId(prevId => {
+        if (!prevId && rollersData.length > 0) {
+          return rollersData[0].id;
+        }
+        return prevId;
+      });
       
       setError(null);
     } catch (err) {
@@ -40,7 +43,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [activeRollerId]);
+  }, []);
 
   useEffect(() => {
     fetchData();
