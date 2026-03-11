@@ -1,56 +1,35 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Header } from "@/components/dashboard/Header";
 import { RollerCard } from "@/components/dashboard/RollerCard";
 import { HealthCharts } from "@/components/dashboard/HealthCharts";
 import { RULPanel } from "@/components/dashboard/RULPanel";
 import { AlertFeed } from "@/components/dashboard/AlertFeed";
 import { SimulationTool } from "@/components/dashboard/SimulationTool";
-import { MachineMap } from "@/components/dashboard/MachineMap";
-import { mockBackend, Roller, Alert } from "@/lib/mock-api";
-import { Loader2, RefreshCw, LayoutDashboard, Map as MapIcon, Database } from "lucide-react";
+import { DigitalTwin3D } from "@/components/dashboard/DigitalTwin3D";
+import { FailurePropagationGraph } from "@/components/dashboard/FailurePropagationGraph";
+import { FailureTimeline } from "@/components/dashboard/FailureTimeline";
+import { Alert } from "@/lib/mock-api";
+import { useLiveRollers, ActiveSimulation } from "@/hooks/useLiveRollers";
+import { Loader2, RefreshCw, LayoutDashboard, Map as MapIcon, Database, Zap } from "lucide-react";
 
 export default function Dashboard() {
-  const [rollers, setRollers] = useState<Roller[]>([]);
+  const { rollers, alerts, isError, triggerSimulation, timeline, activeSimulation } = useLiveRollers();
   const [activeRollerId, setActiveRollerId] = useState<string | null>(null);
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [simulationMode, setSimulationMode] = useState(false);
+
+  // Automatically select the first roller when data arrives if none is selected
+  useEffect(() => {
+    if (!activeRollerId && rollers.length > 0) {
+      setActiveRollerId(rollers[0].id);
+    }
+  }, [rollers, activeRollerId]);
 
   const activeRoller = rollers.find(r => r.id === activeRollerId) || rollers[0];
 
-  const fetchData = useCallback(async () => {
-    try {
-      const rollersData = await mockBackend.getRollers();
-      setRollers(rollersData);
-      
-      const alertsData = await mockBackend.getAlerts();
-      setAlerts(alertsData);
-
-      if (!activeRollerId && rollersData.length > 0) {
-        setActiveRollerId(rollersData[0].id);
-      }
-      
-      setError(null);
-    } catch (err) {
-      setError("Communication failure with factory node. Retrying...");
-    } finally {
-      setLoading(false);
-    }
-  }, [activeRollerId]);
-
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(() => {
-      fetchData();
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [fetchData]);
-
-  if (loading) {
+  if (!rollers || rollers.length === 0) {
     return (
       <div className="fixed inset-0 bg-background flex flex-col items-center justify-center gap-4">
         <Loader2 className="w-12 h-12 text-primary animate-spin" />
@@ -62,9 +41,9 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col min-h-screen">
       <Header 
-        isConnected={!error} 
-        simulationMode={simulationMode} 
-        onSimulationToggle={setSimulationMode} 
+        isConnected={!isError} 
+        simulationMode={true} 
+        onSimulationToggle={() => {}} 
       />
 
       <main className="flex-1 container mx-auto p-4 md:p-6 space-y-6 pb-20">
@@ -81,6 +60,25 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {/* Temporary Simulation Banner */}
+        <AnimatePresence>
+          {activeSimulation && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: -20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -20 }}
+              className="bg-orange-500/20 border border-orange-500/50 p-4 rounded-xl flex items-center justify-center gap-4 shadow-[0_0_30px_rgba(249,115,22,0.3)] backdrop-blur-md relative z-50"
+            >
+              <div className="bg-orange-500 p-2 rounded-full text-black">
+                 <Zap className="w-5 h-5" />
+              </div>
+              <span className="text-sm font-headline uppercase tracking-[0.2em] text-orange-400 font-bold">
+                Simulation injected <span className="text-white mx-2">•</span> <span className="text-white font-mono">{activeSimulation.type}</span> anomaly directly engaged onto module <span className="text-white font-mono">{activeSimulation.rollerId}</span>
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Roller Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {rollers.map((roller) => (
@@ -89,6 +87,7 @@ export default function Dashboard() {
               roller={roller} 
               isActive={activeRollerId === roller.id}
               onClick={() => setActiveRollerId(roller.id)}
+              activeSimulation={activeSimulation}
             />
           ))}
         </div>
@@ -96,10 +95,12 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Main Content Area */}
           <div className="lg:col-span-9 space-y-6">
-            <MachineMap 
+            <FailurePropagationGraph rollers={rollers} />
+            <DigitalTwin3D 
               rollers={rollers} 
               activeId={activeRollerId || ''} 
               onRollerSelect={setActiveRollerId}
+              activeSimulation={activeSimulation}
             />
             
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -114,14 +115,18 @@ export default function Dashboard() {
 
           {/* Sidebar Area */}
           <div className="lg:col-span-3 space-y-6 h-full flex flex-col">
-            <div className="flex-1 min-h-[400px]">
+            <div className="flex-1 min-h-[300px]">
               <AlertFeed alerts={alerts} />
             </div>
-            {simulationMode && (
-              <div className="flex-1 min-h-[300px]">
-                <SimulationTool />
-              </div>
-            )}
+            
+            <FailureTimeline timeline={timeline} />
+            
+            <div className="flex-1 min-h-[300px]">
+              <SimulationTool 
+                activeRollerId={activeRollerId || "RLR-001"}
+                onTrigger={triggerSimulation}
+              />
+            </div>
           </div>
         </div>
       </main>

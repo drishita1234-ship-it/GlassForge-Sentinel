@@ -7,49 +7,71 @@ import { Roller } from "@/lib/mock-api";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+import { ActiveSimulation } from "@/hooks/useLiveRollers";
+
 interface RollerCardProps {
   roller: Roller;
   isActive: boolean;
   onClick: () => void;
+  activeSimulation?: ActiveSimulation | null;
 }
 
-export function RollerCard({ roller, isActive, onClick }: RollerCardProps) {
+export function RollerCard({ roller, isActive, onClick, activeSimulation }: RollerCardProps) {
   const isCritical = roller.status === 'critical';
   const isWarning = roller.status === 'warning';
 
-  const statusColors = {
+  const statusColors: Record<string, string> = {
     healthy: "text-green-500",
     warning: "text-yellow-500",
     critical: "text-red-500",
+    'propagated risk': "text-orange-500",
   };
 
-  const statusGlows = {
+  const statusGlows: Record<string, string> = {
     healthy: "neon-glow-green",
     warning: "neon-glow-yellow",
     critical: "neon-glow-red",
+    'propagated risk': "neon-glow-orange",
   };
 
-  const statusBgs = {
+  const statusBgs: Record<string, string> = {
     healthy: "bg-green-500/10",
     warning: "bg-yellow-500/10",
     critical: "bg-red-500/10",
+    'propagated risk': "bg-orange-500/10",
   };
+
+  const isSimulating = activeSimulation?.rollerId === roller.id;
+  const simType = activeSimulation?.type;
+
+  let simAnimate = {};
+  if (isSimulating) {
+    if (simType === 'wear') {
+      simAnimate = { x: [-2, 2, -2, 2, 0], transition: { repeat: Infinity, duration: 0.1 } };
+    } else if (simType === 'vibration') {
+      simAnimate = { scale: [1, 1.05, 1], transition: { repeat: Infinity, duration: 0.2 } };
+    } else if (simType === 'misalignment') {
+      simAnimate = { opacity: [1, 0.4, 1], transition: { repeat: Infinity, duration: 0.1 } };
+    }
+  }
 
   return (
     <motion.div
       layout
       whileHover={{ scale: 1.02, y: -2 }}
       whileTap={{ scale: 0.98 }}
+      animate={isSimulating && simAnimate ? simAnimate : {}}
       className="relative"
     >
       <Card 
         onClick={onClick}
         className={cn(
           "glass-card cursor-pointer transition-all duration-300 border-white/5",
-          isActive && "border-primary/50 neon-glow-blue",
-          isCritical && "animate-pulse-critical",
-          !isActive && isCritical && "border-red-500/30",
-          !isActive && isWarning && "border-yellow-500/30"
+          isActive && !isSimulating && "border-primary/50 neon-glow-blue",
+          isCritical && !isSimulating && "animate-pulse-critical border-red-500/30",
+          !isActive && isWarning && !isSimulating && "border-yellow-500/30",
+          isSimulating && simType === 'overheating' && "border-orange-500 shadow-[0_0_20px_#f97316]",
+          isSimulating && simType === 'vibration' && "border-red-500 shadow-[0_0_20px_#ef4444]"
         )}
       >
         <CardContent className="p-4">

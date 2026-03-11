@@ -1,5 +1,5 @@
 
-export type RollerStatus = 'healthy' | 'warning' | 'critical';
+export type RollerStatus = 'healthy' | 'warning' | 'critical' | 'propagated risk';
 
 export interface Roller {
   id: string;

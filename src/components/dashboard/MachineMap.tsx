@@ -15,17 +15,17 @@ export function MachineMap({ rollers, activeId, onRollerSelect }: MachineMapProp
   // Find the first index that is critical to calculate risk propagation
   const firstCriticalIndex = rollers.findIndex(r => r.status === 'critical');
 
-  const getStatusColor = (status: string, isAtRisk: boolean) => {
+  const getStatusColor = (status: string) => {
     if (status === 'critical') return '#ef4444'; 
     if (status === 'warning') return '#eab308';
-    if (isAtRisk) return '#f97316'; 
+    if (status === 'propagated risk') return '#f97316'; 
     return '#22c55e';
   };
 
-  const getStatusGlow = (status: string, isAtRisk: boolean) => {
+  const getStatusGlow = (status: string) => {
     if (status === 'critical') return '0 0 25px rgba(239, 68, 68, 0.8)';
     if (status === 'warning') return '0 0 15px rgba(234, 179, 8, 0.6)';
-    if (isAtRisk) return '0 0 15px rgba(249, 115, 22, 0.5)';
+    if (status === 'propagated risk') return '0 0 15px rgba(249, 115, 22, 0.5)';
     return '0 0 10px rgba(34, 197, 94, 0.4)';
   };
 
@@ -47,51 +47,56 @@ export function MachineMap({ rollers, activeId, onRollerSelect }: MachineMapProp
         {rollers.map((roller, idx) => {
           const isCritical = roller.status === 'critical';
           const isWarning = roller.status === 'warning';
-          const isAtRisk = firstCriticalIndex !== -1 && idx > firstCriticalIndex && roller.status === 'healthy';
-          const statusColor = getStatusColor(roller.status, isAtRisk);
+          const isAtRisk = roller.status === 'propagated risk';
+          const statusColor = getStatusColor(roller.status);
 
           return (
             <div key={roller.id} className="relative flex items-center">
               {/* Connecting Line (except for last element) */}
-              {idx < rollers.length - 1 && (
-                <div className="absolute left-[50%] w-[calc(100%+80px)] h-[4px] bg-white/5 top-[32px] -translate-y-1/2 -z-10">
-                  {/* Data Flow Pulse Animation */}
-                  <motion.div 
-                    animate={{ 
-                      x: [-40, 300],
-                      opacity: [0, 1, 0]
-                    }}
-                    transition={{ 
-                      duration: isCritical ? 0.6 : 2.5, 
-                      repeat: Infinity, 
-                      ease: "linear" 
-                    }}
-                    className={cn(
-                      "h-full w-24 bg-gradient-to-r from-transparent via-primary/60 to-transparent",
-                      isCritical && "via-red-500",
-                      isAtRisk && "via-orange-500"
-                    )}
-                  />
-                </div>
-              )}
+              {idx < rollers.length - 1 && (() => {
+                const isLineAtRisk = firstCriticalIndex !== -1 && idx >= firstCriticalIndex;
+                const isLineCritical = roller.status === 'critical';
+                
+                return (
+                  <div className="absolute left-[50%] w-[calc(100%+80px)] h-[4px] bg-white/5 top-[32px] -translate-y-1/2 -z-10 overflow-hidden">
+                    {/* Data Flow Pulse Animation */}
+                    <motion.div 
+                      animate={{ 
+                        x: ['-100%', '300%'],
+                        opacity: [0, 1, 0]
+                      }}
+                      transition={{ 
+                        duration: isLineCritical || isLineAtRisk ? 0.8 : 2.5, 
+                        repeat: Infinity, 
+                        ease: "linear" 
+                      }}
+                      className={cn(
+                        "h-full w-24 bg-gradient-to-r from-transparent to-transparent",
+                        isLineCritical ? "via-red-500" : isLineAtRisk ? "via-orange-500" : "via-primary/60"
+                      )}
+                    />
+                  </div>
+                );
+              })()}
 
               {/* Roller Point */}
               <div className="flex flex-col items-center gap-6">
-                <div className="relative">
+                <div className="relative group">
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     onClick={() => onRollerSelect(roller.id)}
                     className={cn(
                       "w-20 h-20 rounded-full border-2 flex items-center justify-center transition-all duration-300 relative bg-background/90 backdrop-blur-md shadow-2xl",
                       activeId === roller.id ? "border-primary neon-glow-blue z-20" : "border-white/10",
-                      isCritical && "animate-pulse-critical border-red-500/50"
+                      isCritical && "animate-pulse-critical border-red-500/50",
+                      isAtRisk && "border-orange-500/50"
                     )}
                   >
                     <motion.div 
                       initial={false}
                       animate={{ 
                         backgroundColor: statusColor,
-                        boxShadow: getStatusGlow(roller.status, isAtRisk),
+                        boxShadow: getStatusGlow(roller.status),
                         scale: isCritical ? [1, 1.3, 1] : 1
                       }}
                       transition={{ 
@@ -115,12 +120,19 @@ export function MachineMap({ rollers, activeId, onRollerSelect }: MachineMapProp
                     </AnimatePresence>
                   </motion.button>
 
+                  {/* Tooltip for propagated risk */}
+                  {isAtRisk && (
+                    <div className="absolute -top-14 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black/90 border border-orange-500/50 text-orange-500 text-[10px] px-3 py-1.5 rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none font-headline tracking-widest">
+                      Upstream failure propagation detected
+                    </div>
+                  )}
+
                   <AnimatePresence>
                     {isAtRisk && (
                       <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="absolute -top-12 left-1/2 -translate-x-1/2 bg-orange-600/20 border border-orange-500/50 text-orange-500 text-[9px] px-3 py-1 rounded-full font-headline font-bold uppercase tracking-[0.1em] whitespace-nowrap shadow-lg backdrop-blur-sm"
+                        className="absolute -top-6 left-1/2 -translate-x-1/2 bg-orange-600/20 border border-orange-500/50 text-orange-500 text-[9px] px-3 py-1 rounded-full font-headline font-bold uppercase tracking-[0.1em] whitespace-nowrap shadow-lg backdrop-blur-sm pointer-events-none"
                       >
                         Risk Propagated
                       </motion.div>
@@ -137,7 +149,7 @@ export function MachineMap({ rollers, activeId, onRollerSelect }: MachineMapProp
                     isAtRisk ? "text-orange-500 bg-orange-500/10 border border-orange-500/20" :
                     "text-green-500 bg-green-500/10"
                   )}>
-                    {isAtRisk ? 'In Danger' : roller.status}
+                    {roller.status}
                   </div>
                 </div>
               </div>
